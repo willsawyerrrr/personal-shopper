@@ -64,7 +64,10 @@ cart. See [`README.md`](README.md) and [`docs/`](docs/) for scope and design.
   token, secret or cookie). Merges to `main` deploy via
   `.github/workflows/deploy-server.yml` after CI passes (`FLY_API_TOKEN` from the
   Environment), which first applies unapplied migrations through the
-  Supabase Management API (`SUPABASE_ACCESS_TOKEN` from Shared). See [`docs/deployment.md`](docs/deployment.md).
+  Supabase Management API (`SUPABASE_ACCESS_TOKEN` from Shared). Traces and
+  logs (with trace IDs, same redaction) go to Grafana Cloud over OTLP from
+  `src/instrumentation.ts` (`node --import`) when `OTEL_EXPORTER_OTLP_ENDPOINT`
+  is set, and nothing loads when it is not; shutdown flushes them. See [`docs/deployment.md`](docs/deployment.md).
 - Personal Shopper cart: a household holds a cart of items with counts
   (`src/cart-store.ts`, `cart_entries`); adding picks no product and never
   contacts Woolworths. Products are chosen, with `pickCheapest` at current
@@ -110,7 +113,7 @@ cart. See [`README.md`](README.md) and [`docs/`](docs/) for scope and design.
 ## Layout
 
 `src/woolworths` is everything that talks to Woolworths' unofficial API;
-`src/app.ts` wires up Fastify, `src/login.ts` the Google sign-in routes,
+`src/app.ts` wires up Fastify, `src/instrumentation.ts` OpenTelemetry, `src/login.ts` the Google sign-in routes,
 `src/admin.ts` the web app (pages rendered in `src/admin-pages.ts`) and its JSON API, `src/cart.ts` the add-to-cart route, `src/cart-store.ts` the cart store, `src/checkout.ts` checkout, `src/pickup.ts` the pickup arrival routes, `src/passkey.ts` the passkey routes,
 `src/tokens.ts` the token store, `src/items.ts` the item store, `src/db.ts` the
 Postgres connection and `src/users/` the per-user credential store, session

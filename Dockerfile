@@ -14,7 +14,8 @@ FROM base AS prod-deps
 RUN pnpm install --frozen-lockfile --prod
 
 FROM node:26-slim
-ENV NODE_ENV=production
+ARG SERVICE_VERSION
+ENV NODE_ENV=production SERVICE_VERSION=$SERVICE_VERSION
 WORKDIR /app
 COPY package.json ./
 COPY --from=prod-deps /app/node_modules ./node_modules
@@ -22,4 +23,4 @@ COPY --from=build /app/dist ./dist
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 EXPOSE 3000
 ENTRYPOINT ["docker-entrypoint.sh"]
-CMD ["node", "dist/src/server.js"]
+CMD ["node", "--import", "./dist/src/instrumentation.js", "dist/src/server.js"]

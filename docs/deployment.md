@@ -19,7 +19,9 @@ registered, below).
   passkey credential exists, and never stored in the database), optionally
   `ALLOWED_CLIENT_REDIRECTS`, and `ICLOUD_USERNAME` /
   `ICLOUD_APP_SPECIFIC_PASSWORD` with `REMINDERS_OWNER_EMAIL` for the
-  [Reminders queue](architecture.md#reminders-queue).
+  [Reminders queue](architecture.md#reminders-queue), and
+  `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_HEADERS` for
+  [telemetry](#telemetry).
 - Config (`fly.toml` `[env]`): `PORT`, `TRUST_PROXY=true` (rate limiting keys
   on the client IP from `X-Forwarded-For`), the abuse limits (`MAX_USERS` and
   the others in [`auth.md`](auth.md#limits)) and the paths of single-user
@@ -57,6 +59,7 @@ duplicate name). The reusable `ios-testflight.yml` loads them the same way.
 | `PUBLIC_BASE_URL`                                                            | server          | Origin the server is reached at, without a path                                                                                                                                                                   |
 | `ALLOWED_CLIENT_REDIRECTS`                                                   | server          | Comma-separated redirect URIs `/auth/start` accepts, matched exactly; defaults to the iOS app's `dev.willsawyerrrr.personal-shopper://auth`. Add the Chrome extension's `https://<extension-id>.chromiumapp.org/` |
 | `PORT`                                                                       | server          | Default `3000`                                                                                                                                                                                                    |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`                  | server          | Grafana Cloud OTLP gateway and its `Authorization=Basic <base64 instanceId:token>` header; unset turns [telemetry](#telemetry) off                                                                                |
 | `LOG_LEVEL`                                                                  | server          | `fatal`, `error`, `warn`, `info` (default), `debug` (also logs `/healthz`), `trace` or `silent`                                                                                                                   |
 | `TRUST_PROXY`                                                                | server          | `true` behind a reverse proxy so rate limiting uses `X-Forwarded-For`; default `false`                                                                                                                            |
 | `ITEMS_PATH`, `TOKEN_STORE_PATH`, `SESSION_PATH`, `PASSKEY_CREDENTIALS_PATH` | server          | Files of an earlier single-user deployment, imported into the owner's rows at startup then renamed `.imported`; defaults `items.yml`, `tokens.json`, `session.json`, `passkey-credentials.json`                   |
@@ -261,3 +264,36 @@ secret, and the `Authorization` and `Cookie` headers are never logged.
 | `login_failed`          | Google sign-in failed; `detail` is `authorization_denied`, `token_exchange_failed`, `invalid_id_token`, `nonce_mismatch` or `email_unverified`. |
 | `invalid_request`       | `/auth/start` or `/auth/token` called with missing or malformed parameters, or a redirect URI off the allowlist.                                |
 | `invalid_grant`         | `/auth/token` with an unknown, used or expired code, or a wrong `code_verifier`.                                                                |
+
+## Telemetry
+
+With `OTEL_EXPORTER_OTLP_ENDPOINT` set, `src/instrumentation.ts` (loaded with
+`node --import` before the server) exports traces and logs to Grafana Cloud
+over OTLP/HTTP protobuf. Unset, it loads nothing and exports nothing.
+
+- Traces: a span per request (Fastify route names, `/healthz` excluded) and
+  per outgoing `fetch` (Woolworths, Google, iCloud).
+- Logs: every Pino line, still written to stdout, with the same redaction and
+  the active `trace_id` and `span_id`.
+- Resource: `service.namespace=personal-shopper`, `service.name=server`,
+  `deployment.environment` (`production` on Fly, else `development`) and
+  `service.version` (the commit, passed by the deploy workflow as the
+  `SERVICE_VERSION` build arg).
+- SIGINT (Fly's stop signal) and SIGTERM close the server, then flush
+  pending telemetry before exiting.
+
+Enable it with the Grafana Cloud stack's OTLP endpoint and an access policy
+token with `logs:write` and `traces:write`:
+
+```bash
+fly secrets set \
+  OTEL_EXPORTER_OTLP_ENDPOINT=https://otlp-gateway-prod-<region>.grafana.net/otlp \
+  OTEL_EXPORTER_OTLP_HEADERS="Authorization=Basic $(printf '%s' '<instanceId>:<token>' | base64)"
+```
+
+View them in Grafana Cloud: Explore, Loki (`{service_namespace="personal-shopper"}`)
+or Tempo (`{resource.service.namespace="personal-shopper"}`); a log line's
+trace ID links to its trace.
+
+Exporting adds about 20 MB of resident memory (about 105 MB in all under
+load, measured in the production image), well within the 256 MB machine.

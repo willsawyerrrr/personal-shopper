@@ -1,3 +1,4 @@
+import { shutdownTelemetry } from './instrumentation.ts'
 import { buildApp } from './app.ts'
 import { loadConfig } from './config.ts'
 import { connect } from './db.ts'
@@ -82,3 +83,14 @@ if (config.remindersSync) {
 }
 
 app.listen({ port: config.port, host: '0.0.0.0' })
+
+// Fly stops the machine with SIGINT; both signals drain requests and flush telemetry.
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    void app
+      .close()
+      .then(shutdownTelemetry)
+      .catch((error: unknown) => app.log.error(error))
+      .finally(() => process.exit(0))
+  })
+}
