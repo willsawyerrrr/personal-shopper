@@ -49,4 +49,4 @@ jobs:
         env:
           SUPABASE_PROJECT_REF: rhorrmsbtgzpxqjskgbh
       - if: github.event_name == 'workflow_dispatch' || steps.changes.outputs.changed == 'true'
-        run: flyctl deploy --remote-only
+        run: flyctl deploy --remote-only --build-arg SERVICE_VERSION="$(git rev-parse HEAD)"

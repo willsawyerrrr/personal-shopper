@@ -1,0 +1,78 @@
+/**
+ * Exports traces and Pino logs to the OTLP endpoint in
+ * `OTEL_EXPORTER_OTLP_ENDPOINT` (with `OTEL_EXPORTER_OTLP_HEADERS`); a no-op
+ * that loads nothing when it is unset. Loaded with `node --import` so the
+ * instrumentations patch `http` and `pino` before Fastify requires them.
+ */
+let shutdown = async (): Promise<void> => {}
+
+/** Flushes and stops the exporters; safe to call when telemetry is off. */
+export const shutdownTelemetry = (): Promise<void> => shutdown()
+
+/** Resource attributes identifying this process. */
+export const resourceAttributes = (env: NodeJS.ProcessEnv): Record<string, string> => ({
+  'service.namespace': 'personal-shopper',
+  'service.name': 'server',
+  'deployment.environment': env.FLY_APP_NAME ? 'production' : 'development',
+  ...((env.SERVICE_VERSION || env.FLY_IMAGE_REF) && {
+    'service.version': (env.SERVICE_VERSION || env.FLY_IMAGE_REF) as string,
+  }),
+})
+
+if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) {
+  const [
+    { context, logs, propagation, trace },
+    { AsyncLocalStorageContextManager },
+    { W3CTraceContextPropagator },
+    { resourceFromAttributes },
+    { BatchSpanProcessor, TracerProvider },
+    { BatchLogRecordProcessor, LoggerProvider },
+    { OTLPTraceExporter },
+    { OTLPLogExporter },
+    { registerInstrumentations },
+    { HttpInstrumentation },
+    { UndiciInstrumentation },
+    { PinoInstrumentation },
+    { FastifyOtelInstrumentation },
+  ] = await Promise.all([
+    import('@opentelemetry/api'),
+    import('@opentelemetry/context-async-hooks'),
+    import('@opentelemetry/core'),
+    import('@opentelemetry/resources'),
+    import('@opentelemetry/sdk-trace'),
+    import('@opentelemetry/sdk-logs'),
+    import('@opentelemetry/exporter-trace-otlp-proto'),
+    import('@opentelemetry/exporter-logs-otlp-proto'),
+    import('@opentelemetry/instrumentation'),
+    import('@opentelemetry/instrumentation-http'),
+    import('@opentelemetry/instrumentation-undici'),
+    import('@opentelemetry/instrumentation-pino'),
+    import('@fastify/otel'),
+  ])
+  const resource = resourceFromAttributes(resourceAttributes(process.env))
+  const tracerProvider = new TracerProvider({
+    resource,
+    spanProcessors: [new BatchSpanProcessor({ exporter: new OTLPTraceExporter() })],
+  })
+  const loggerProvider = new LoggerProvider({
+    resource,
+    processors: [new BatchLogRecordProcessor({ exporter: new OTLPLogExporter() })],
+  })
+  context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable())
+  propagation.setGlobalPropagator(new W3CTraceContextPropagator())
+  trace.setGlobalTracerProvider(tracerProvider)
+  logs.setGlobalLoggerProvider(loggerProvider)
+  registerInstrumentations({
+    instrumentations: [
+      new HttpInstrumentation({
+        ignoreIncomingRequestHook: (request) => request.url === '/healthz',
+      }),
+      new UndiciInstrumentation(),
+      new PinoInstrumentation(),
+      new FastifyOtelInstrumentation({ registerOnInitialization: true, ignorePaths: '/healthz' }),
+    ],
+  })
+  shutdown = async () => {
+    await Promise.all([tracerProvider.shutdown(), loggerProvider.shutdown()])
+  }
+}
