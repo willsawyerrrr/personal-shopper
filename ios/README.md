@@ -253,6 +253,36 @@ status, e.g. "On the way. We'll bring it out.". Both use the latest ready-order
 link shared to the app or used on the Pickup tab; a Shortcuts action can pass a
 link instead. With none saved, Siri asks you to share the ready-order message.
 
+## Telemetry
+
+The app, extension and intents send OpenTelemetry logs and traces to the
+telemetry relay (`https://telemetry.willsawyerrrr.dev`), which forwards them to
+Grafana Cloud; no Grafana credentials are in the app. `App/Telemetry/` is a
+verbatim copy of the platform repo's Swift template (`templates/swift`): change
+it there and copy it back. `App/AppTelemetry.swift` holds the namespace
+(`personal-shopper`), the App Group and `TracedTransport`, the `HTTPTransport`
+the app hands `AdminClient` (through `SettingsStore.traced`) so every API call
+runs in a client span whose `traceparent` the server continues, and logs a
+failed or rejected request with its method, path and status (never its query,
+body or headers). `PersonalShopperKit` itself has no OpenTelemetry dependency.
+
+- App: `service.name=ios`, bootstrapped in `PersonalShopperApp.init`; flushes
+  when it enters the background.
+- Share extension: `service.name=ios-share`; it buffers records in the App Group
+  `group.dev.willsawyerrrr.personal-shopper`, which the app uploads at launch
+  and on every return to the foreground.
+- Intents: run in the app's process, each in a span, and flush before
+  answering, since iOS may suspend an app launched for an intent straight
+  after.
+
+Logs cover launch, sign-in and sign-out, check-out, pickup arrival, shares and
+every failure path; never tokens, links, coordinates or personal data. An empty
+`TelemetryEndpoint` Info.plist key turns export off (`os.Logger` only). View
+them in Grafana Cloud: Explore, Loki
+(`{service_namespace="personal-shopper", service_name=~"ios.*"}`) or Tempo
+(`{resource.service.name="ios"}`); an API call's trace continues into the
+server's.
+
 ## TestFlight
 
 Merges to `main` that touch `ios/**` (or `.github/workflows/deploy-ios.yml`)
@@ -267,7 +297,8 @@ archive the app and upload it to TestFlight through
   repo variable `OP_ENVIRONMENT_IDS` (`b5zkkwxuutlttwbrv5xhgojye4 3i642eynjpsx2uctyqlexobgge pypsxvgj5p7ioxffch5lil4w5u`) let the workflow load them; see
   [`docs/deployment.md`](../docs/deployment.md#configuration).
 - An App Store Connect app record for `dev.willsawyerrrr.personal-shopper`
-  (the extension, `.share`, is signed with it).
+  (the extension, `.share`, is signed with it). Automatic signing registers the
+  App Group both targets share.
 
 `MARKETING_VERSION` (`project.yml`) is the version users see; the workflow sets
 `CURRENT_PROJECT_VERSION` per upload. Both targets share them so the extension

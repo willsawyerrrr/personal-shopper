@@ -9,9 +9,9 @@
   const credentials = new Map()
   let signCount = 0
 
-  // Debugging aid: forwards page errors and WebAuthn call shapes to the
-  // native console. Silently does nothing when the handler isn't registered
-  // (release builds).
+  // Debugging aid: forwards page errors and WebAuthn call shapes, without
+  // user details or challenges, to the native log. Silently does nothing when
+  // the handler isn't registered (release builds).
   const debugLog = (message) => {
     try {
       window.webkit?.messageHandlers?.debugLog?.postMessage(String(message))
@@ -30,7 +30,7 @@
       original?.(...args)
     }
   }
-  debugLog(`script loaded on ${location.href}`)
+  debugLog(`script loaded on ${location.origin}${location.pathname}`)
 
   const bytes = (source) =>
     source instanceof ArrayBuffer
@@ -143,7 +143,9 @@
   }
 
   const create = async (publicKey) => {
-    debugLog(`credentials.create publicKey: ${JSON.stringify(publicKey)}`)
+    debugLog(
+      `credentials.create rp: ${publicKey.rp?.id} algorithms: ${JSON.stringify(publicKey.pubKeyCredParams?.map((param) => param.alg))}`,
+    )
     const params = publicKey.pubKeyCredParams ?? []
     if (params.length > 0 && !params.some((param) => param.alg === -7)) {
       throw fail('NotSupportedError', 'Only ES256 is supported')
@@ -203,7 +205,9 @@
   }
 
   const get = async (publicKey) => {
-    debugLog(`credentials.get publicKey: ${JSON.stringify(publicKey)}`)
+    debugLog(
+      `credentials.get rpId: ${publicKey.rpId} allowCredentials: ${publicKey.allowCredentials?.length ?? 0}`,
+    )
     const rpId = publicKey.rpId ?? location.hostname
     const allowed = (publicKey.allowCredentials ?? []).map((entry) => base64url(entry.id))
     const entry = [...credentials].find(
@@ -256,7 +260,7 @@
       const publicKey = publicKeyOf(options)
       if (!publicKey) {
         debugLog(
-          `navigator.credentials.${name} called without publicKey: ${JSON.stringify(options)}`,
+          `navigator.credentials.${name} called without publicKey: ${Object.keys(options ?? {})}`,
         )
         return original?.(options)
       }

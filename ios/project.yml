@@ -17,6 +17,12 @@ settings:
 packages:
   PersonalShopperKit:
     path: Packages/PersonalShopperKit
+  OpenTelemetryCore:
+    url: https://github.com/open-telemetry/opentelemetry-swift-core
+    from: 2.6.0
+  OpenTelemetry:
+    url: https://github.com/open-telemetry/opentelemetry-swift
+    from: 2.6.0
 targets:
   PersonalShopper:
     type: application
@@ -24,6 +30,10 @@ targets:
     sources: [App]
     dependencies:
       - package: PersonalShopperKit
+      - package: OpenTelemetryCore
+        products: [OpenTelemetryApi, OpenTelemetrySdk]
+      - package: OpenTelemetry
+        product: OpenTelemetryProtocolExporterHTTP
       - target: ShareExtension
     settings:
       base:
@@ -51,13 +61,18 @@ targets:
     entitlements:
       path: App/PersonalShopper.entitlements
       properties:
+        com.apple.security.application-groups: [group.dev.willsawyerrrr.personal-shopper]
         keychain-access-groups: [$(AppIdentifierPrefix)dev.willsawyerrrr.personal-shopper]
   ShareExtension:
     type: app-extension
     platform: iOS
-    sources: [ShareExtension]
+    sources: [ShareExtension, App/Telemetry, App/AppTelemetry.swift]
     dependencies:
       - package: PersonalShopperKit
+      - package: OpenTelemetryCore
+        products: [OpenTelemetryApi, OpenTelemetrySdk]
+      - package: OpenTelemetry
+        product: OpenTelemetryProtocolExporterHTTP
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.willsawyerrrr.personal-shopper.share
@@ -80,6 +95,7 @@ targets:
     entitlements:
       path: ShareExtension/ShareExtension.entitlements
       properties:
+        com.apple.security.application-groups: [group.dev.willsawyerrrr.personal-shopper]
         keychain-access-groups: [$(AppIdentifierPrefix)dev.willsawyerrrr.personal-shopper]
 schemes:
   PersonalShopper:

@@ -5,7 +5,7 @@ import PersonalShopperKit
 @MainActor
 @Observable
 final class Session {
-    let store = SettingsStore()
+    let store = SettingsStore.traced
     private(set) var signedIn: Bool
 
     init() { signedIn = store.isSignedIn }

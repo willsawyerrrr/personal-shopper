@@ -71,13 +71,16 @@ final class ArrivalMonitor {
                 for try await event in await monitor.events where event.state == .satisfied {
                     self?.arrived(event.identifier)
                 }
-            } catch {}
+            } catch {
+                Log.error("Arrival monitoring failed", error: error)
+            }
         }
     }
 
     /// Resumes the watch for `identifier`, keeping the app running long enough to report the arrival.
     private func arrived(_ identifier: String) {
         guard pending?.identifier == identifier else { return }
+        Log.info("Arrived at the pickup store")
         var task = UIBackgroundTaskIdentifier.invalid
         let end = {
             UIApplication.shared.endBackgroundTask(task)

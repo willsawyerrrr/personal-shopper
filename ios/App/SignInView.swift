@@ -43,11 +43,16 @@ struct SignInView: View {
             let attempt = try SignIn(serverURL: SharedConfig.serverURL)
             let callback = try await webAuthenticationSession.authenticate(
                 using: attempt.startURL, callbackURLScheme: SignIn.callbackScheme)
-            try await session.store.completeSignIn(attempt, callback: callback)
+            try await Telemetry.withSpan("sign-in") { _ in
+                try await session.store.completeSignIn(attempt, callback: callback)
+            }
+            Log.info("Signed in")
             error = nil
         } catch ASWebAuthenticationSessionError.canceledLogin {
+            Log.info("Sign-in cancelled")
             error = nil
         } catch {
+            Log.error("Sign-in failed", error: error)
             self.error = error.localizedDescription
         }
     }

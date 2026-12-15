@@ -15,9 +15,11 @@ public enum SignInState: Equatable, Sendable {
 /// The access token (Keychain) the app, share extension and App Intent all read.
 public struct SettingsStore: Sendable {
     private let tokens: any TokenStore
+    private let transport: any HTTPTransport
 
-    public init(tokens: any TokenStore = KeychainTokenStore()) {
+    public init(tokens: any TokenStore = KeychainTokenStore(), transport: any HTTPTransport = URLSession.shared) {
         self.tokens = tokens
+        self.transport = transport
     }
 
     public var signInState: SignInState {
@@ -33,23 +35,23 @@ public struct SettingsStore: Sendable {
     /// A client for the saved settings. A `401` from the server clears the token.
     ///
     /// - Throws: `AdminError.notSignedIn` without a token.
-    public func client(session: URLSession = .shared) throws -> AdminClient {
+    public func client() throws -> AdminClient {
         guard let token = try tokens.read(), !token.isEmpty else { throw AdminError.notSignedIn }
         let tokens = tokens
-        return try AdminClient(serverURL: SharedConfig.serverURL, token: token, session: session) { try? tokens.write(nil) }
+        return try AdminClient(serverURL: SharedConfig.serverURL, token: token, transport: transport) { try? tokens.write(nil) }
     }
 
     /// Redeems the code in `callback` and stores the access token.
-    public func completeSignIn(_ signIn: SignIn, callback: URL, session: URLSession = .shared) async throws {
+    public func completeSignIn(_ signIn: SignIn, callback: URL) async throws {
         let code = try signIn.code(from: callback)
         let token = try await AdminClient.exchange(
-            serverURL: SharedConfig.serverURL, code: code, verifier: signIn.verifier, session: session)
+            serverURL: SharedConfig.serverURL, code: code, verifier: signIn.verifier, transport: transport)
         try tokens.write(token)
     }
 
     /// Revokes the token on the server, best effort, and forgets it.
-    public func signOut(session: URLSession = .shared) async throws {
-        try? await client(session: session).logout()
+    public func signOut() async throws {
+        try? await client().logout()
         try tokens.write(nil)
     }
 }

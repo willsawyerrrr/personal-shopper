@@ -10,6 +10,11 @@ struct PersonalShopperApp: App {
 
     private enum AppTab { case items, cart, pickup, settings }
 
+    init() {
+        Telemetry.bootstrap(namespace: AppTelemetry.namespace, service: "ios", appGroup: AppTelemetry.appGroup)
+        Log.info("Launched")
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {
@@ -30,6 +35,7 @@ struct PersonalShopperApp: App {
                 guard scenePhase == .active else { return }
                 session.refresh()
                 guard session.signedIn, let link = try? PickupInbox().take() else { return }
+                Log.info("Opened a shared pickup link")
                 sharedLink = link
                 tab = .pickup
             }

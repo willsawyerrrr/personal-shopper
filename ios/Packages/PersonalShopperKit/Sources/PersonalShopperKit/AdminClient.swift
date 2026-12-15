@@ -16,23 +16,23 @@ public struct CandidateInput: Sendable, Equatable {
 public struct AdminClient: Sendable {
     private let baseURL: URL
     private let authorization: String
-    private let session: URLSession
+    private let transport: any HTTPTransport
     private let onUnauthorized: @Sendable () -> Void
 
     /// `onUnauthorized` runs when the server answers `401`, before the error is thrown.
     public init(
-        serverURL: String, token: String, session: URLSession = .shared,
+        serverURL: String, token: String, transport: any HTTPTransport = URLSession.shared,
         onUnauthorized: @escaping @Sendable () -> Void = {}
     ) throws {
         self.baseURL = try validatedServerURL(serverURL)
         self.authorization = "Bearer " + token
-        self.session = session
+        self.transport = transport
         self.onUnauthorized = onUnauthorized
     }
 
     /// Redeems a sign-in code for an access token.
     public static func exchange(
-        serverURL: String, code: String, verifier: String, session: URLSession = .shared
+        serverURL: String, code: String, verifier: String, transport: any HTTPTransport = URLSession.shared
     ) async throws -> String {
         struct Body: Encodable {
             let code: String
@@ -46,7 +46,7 @@ public struct AdminClient: Sendable {
             let accessToken: String
             enum CodingKeys: String, CodingKey { case accessToken = "access_token" }
         }
-        let client = try AdminClient(serverURL: serverURL, token: "", session: session)
+        let client = try AdminClient(serverURL: serverURL, token: "", transport: transport)
         do {
             let data = try await client.send(
                 "POST", path: "/auth/token", body: JSONEncoder().encode(Body(code: code, codeVerifier: verifier)),
@@ -259,7 +259,7 @@ public struct AdminClient: Sendable {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await session.data(for: request)
+            (data, response) = try await transport.send(request)
         } catch let error as URLError {
             throw error.code == .badURL || error.code == .unsupportedURL ? AdminError.invalidURL : .offline
         }
