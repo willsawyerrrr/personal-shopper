@@ -26,7 +26,7 @@
   "dependencies": {
     "@fastify/formbody": "^9.0.2",
     "@fastify/otel": "^1.0.3",
-    "@fastify/rate-limit": "^11.2.2",
+    "@fastify/rate-limit": "^11.3.0",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/context-async-hooks": "^3.1.2",
     "@opentelemetry/core": "^3.1.2",
@@ -39,20 +39,20 @@
     "@opentelemetry/resources": "^3.1.2",
     "@opentelemetry/sdk-logs": "^3.1.2",
     "@opentelemetry/sdk-trace": "^3.1.2",
-    "fastify": "^5.12.8",
-    "jose": "^6.2.18",
-    "postgres": "^4.1.1",
-    "tsdav": "^2.5.1",
+    "fastify": "^5.12.9",
+    "jose": "^6.3.1",
+    "postgres": "^4.3.0",
+    "tsdav": "^2.5.2",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "@vitest/coverage-v8": "^5.1.1",
-    "oxlint": "^1.94.0",
-    "playwright": "^1.65.1",
-    "prettier": "^3.10.1",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "oxlint": "^1.97.0",
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.2",
     "tsx": "^4.23.15",
     "typescript": "~7.0.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   }
 }
