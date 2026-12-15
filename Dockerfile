@@ -1,9 +1,8 @@
 FROM node:26-slim AS base
-ENV PNPM_HOME=/pnpm
-ENV PATH=$PNPM_HOME:$PATH
-RUN corepack enable
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# Node 26 ships without corepack; install the pnpm `packageManager` pins.
+RUN npm install -g "$(node -p 'require("./package.json").packageManager')"
 
 FROM base AS build
 RUN pnpm install --frozen-lockfile
