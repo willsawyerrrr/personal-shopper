@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
+        Telemetry.bootstrapExtension(appGroup: AppTelemetry.appGroup, namespace: AppTelemetry.namespace, service: "ios-share")
         Task { await present() }
     }
 
@@ -13,6 +14,7 @@ final class ShareViewController: UIViewController {
         let candidates = await sharedCandidates()
         let root: AnyView
         if let text = candidates.first(where: { PickupLink.parse($0) != nil }) {
+            Log.info("Shared a pickup link")
             root = AnyView(
                 PickupShareView(leave: { try PickupInbox().leave(text) }) { [weak self] in
                     self?.extensionContext?.completeRequest(returningItems: nil)
@@ -20,9 +22,10 @@ final class ShareViewController: UIViewController {
         } else {
             // Falls back to whatever was shared so the form can explain the problem.
             let text = candidates.first { ProductLink.parse($0) != nil } ?? candidates.first ?? ""
-            let model = AddItemModel(urlText: text) { try SettingsStore().client() }
+            Log.info("Shared a product", attributes: ["product_link": .bool(ProductLink.parse(text) != nil)])
+            let model = AddItemModel(urlText: text) { try SettingsStore.traced.client() }
             root = AnyView(
-                ShareView(model: model, hasLink: model.link != nil, signInState: SettingsStore().signInState) { [weak self] in
+                ShareView(model: model, hasLink: model.link != nil, signInState: SettingsStore.traced.signInState) { [weak self] in
                     self?.extensionContext?.completeRequest(returningItems: nil)
                 } cancel: { [weak self] in
                     self?.extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))

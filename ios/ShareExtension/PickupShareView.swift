@@ -16,7 +16,12 @@ struct PickupShareView: View {
             Button("Done", action: finish).buttonStyle(.borderedProminent)
         }
         .task {
-            do { _ = try leave() } catch { failure = error.localizedDescription }
+            do {
+                _ = try leave()
+            } catch {
+                Log.error("Saving the pickup link failed", error: error)
+                failure = error.localizedDescription
+            }
         }
     }
 }

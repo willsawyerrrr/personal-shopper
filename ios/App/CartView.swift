@@ -95,6 +95,7 @@ struct CartView: View {
             entries = try await session.store.client().cart()
             error = nil
         } catch {
+            Log.error("Loading the cart failed", error: error)
             self.error = error.localizedDescription
         }
     }
@@ -104,6 +105,7 @@ struct CartView: View {
             try await session.store.client().remove(entry)
             error = nil
         } catch {
+            Log.error("Removing a cart entry failed", error: error)
             self.error = error.localizedDescription
         }
         await load()
@@ -113,9 +115,12 @@ struct CartView: View {
         checkingOut = true
         defer { checkingOut = false }
         do {
-            result = try await session.store.client().checkOut()
+            let checkout = try await Telemetry.withSpan("checkout") { _ in try await session.store.client().checkOut() }
+            Log.info("Checked out")
+            result = checkout
             error = nil
         } catch {
+            Log.error("Checkout failed", error: error)
             result = nil
             self.error = error.localizedDescription
         }

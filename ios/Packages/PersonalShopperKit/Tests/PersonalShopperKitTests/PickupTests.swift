@@ -49,7 +49,7 @@ struct PickupModelTests {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubURLProtocol.self]
         let client = try AdminClient(
-            serverURL: "https://example.test", token: "ps_tok", session: URLSession(configuration: configuration))
+            serverURL: "https://example.test", token: "ps_tok", transport: URLSession(configuration: configuration))
         let model = PickupModel(makeClient: { client }, locate: locate, waitForArrival: waitForArrival)
         model.link = link
         return model
@@ -229,7 +229,7 @@ struct PickupShortcutTests {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubURLProtocol.self]
         let client = try AdminClient(
-            serverURL: "https://example.test", token: "ps_tok", session: URLSession(configuration: configuration))
+            serverURL: "https://example.test", token: "ps_tok", transport: URLSession(configuration: configuration))
         return PickupShortcut(
             makeClient: { client }, locate: { Coordinates(latitude: -33.5, longitude: 151.25) },
             inbox: PickupInbox(store: inbox), memory: PickupLinkStore(store: memory))

@@ -98,6 +98,7 @@ struct ItemsView: View {
             items = try await session.store.client().items()
             error = nil
         } catch {
+            Log.error("Loading items failed", error: error)
             self.error = error.localizedDescription
         }
     }
@@ -108,6 +109,7 @@ struct ItemsView: View {
             notice = try await session.store.client().addToCartDialog(item: word)
             error = nil
         } catch {
+            Log.error("Adding to the cart failed", error: error)
             notice = nil
             self.error = error.localizedDescription
         }
@@ -120,6 +122,7 @@ struct ItemsView: View {
             for item in removed { try await client.remove(item) }
             error = nil
         } catch {
+            Log.error("Removing items failed", error: error)
             self.error = error.localizedDescription
         }
         session.refresh()

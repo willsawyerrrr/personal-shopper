@@ -1,9 +1,6 @@
 import PersonalShopperKit
 import SwiftUI
 import WebKit
-#if DEBUG
-    import os
-#endif
 
 /// A web view on the Woolworths login whose WebAuthn calls are answered by
 /// `PasskeyScript`. `onCredential` receives each passkey the page creates for Woolworths.
@@ -49,7 +46,7 @@ struct PasskeyWebView: UIViewRepresentable {
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             #if DEBUG
                 if message.name == "debugLog" {
-                    os_log(.default, log: OSLog(subsystem: "dev.willsawyerrrr.personal-shopper", category: "passkey-authenticator"), "%{public}@", String(describing: message.body))
+                    Log.passkeyScript.debug(String(describing: message.body))
                     return
                 }
             #endif
@@ -59,3 +56,9 @@ struct PasskeyWebView: UIViewRepresentable {
         }
     }
 }
+
+#if DEBUG
+    extension Log {
+        fileprivate static let passkeyScript = Log(category: "passkey-authenticator")
+    }
+#endif

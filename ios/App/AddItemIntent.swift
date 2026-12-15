@@ -1,6 +1,27 @@
 import AppIntents
 import PersonalShopperKit
 
+/// Runs an intent's work in a span, logging a failure, then flushes telemetry before returning,
+/// since iOS may suspend an app launched for an intent as soon as it answers.
+nonisolated(nonsending) private func intentSpan<T>(
+    _ name: String, _ operation: nonisolated(nonsending) () async throws -> T
+) async throws -> T {
+    let result: Result<T, any Error>
+    do {
+        result = .success(try await Telemetry.withSpan(name) { _ in try await operation() })
+        Log.intents.info("Intent succeeded", attributes: ["intent": .string(name)])
+    } catch {
+        Log.intents.error("Intent failed", error: error, attributes: ["intent": .string(name)])
+        result = .failure(error)
+    }
+    await Task.detached(priority: .utility) { Telemetry.flush() }.value
+    return try result.get()
+}
+
+extension Log {
+    fileprivate static let intents = Log(category: "intents")
+}
+
 struct AddItemIntent: AppIntent {
     static let title: LocalizedStringResource = "Add Woolworths Product"
     static let description = IntentDescription(
@@ -22,13 +43,16 @@ struct AddItemIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        guard let link = ProductLink.parse(url) else { throw AddItemIntentError.notAProduct }
-        guard let trigger = word?.trimmingCharacters(in: .whitespaces).nilIfEmpty ?? link.suggestedName?.lowercased()
-        else { throw AddItemIntentError.noWord }
-        do {
-            try await SettingsStore().client().add(word: trigger, url: link.url, quantity: quantity)
-        } catch {
-            throw AddItemIntentError.failed(error.localizedDescription)
+        let trigger = try await intentSpan("AddItemIntent") {
+            guard let link = ProductLink.parse(url) else { throw AddItemIntentError.notAProduct }
+            guard let trigger = word?.trimmingCharacters(in: .whitespaces).nilIfEmpty ?? link.suggestedName?.lowercased()
+            else { throw AddItemIntentError.noWord }
+            do {
+                try await SettingsStore.traced.client().add(word: trigger, url: link.url, quantity: quantity)
+            } catch {
+                throw AddItemIntentError.failed(error.localizedDescription)
+            }
+            return trigger
         }
         return .result(dialog: "Added \(trigger).")
     }
@@ -61,13 +85,15 @@ struct AddToCartIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let spoken = item.trimmingCharacters(in: .whitespacesAndNewlines)
-        do {
-            let dialog = try await SettingsStore().client().addToCartDialog(item: spoken)
-            return .result(dialog: "\(dialog)")
-        } catch {
-            throw AddItemIntentError.failed(error.localizedDescription)
+        let dialog = try await intentSpan("AddToCartIntent") {
+            do {
+                return try await SettingsStore.traced.client().addToCartDialog(
+                    item: item.trimmingCharacters(in: .whitespacesAndNewlines))
+            } catch {
+                throw AddItemIntentError.failed(error.localizedDescription)
+            }
         }
+        return .result(dialog: "\(dialog)")
     }
 }
 
@@ -85,14 +111,15 @@ struct AddManyToCartIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        let client = try SettingsStore().client()
+        let client = try SettingsStore.traced.client()
         var spoken = item
         while !DoneSpeech.isDone(spoken) {
-            let reply: String
-            do {
-                reply = try await client.addToCartDialog(item: spoken.trimmingCharacters(in: .whitespacesAndNewlines))
-            } catch {
-                throw AddItemIntentError.failed(error.localizedDescription)
+            let reply = try await intentSpan("AddManyToCartIntent") {
+                do {
+                    return try await client.addToCartDialog(item: spoken.trimmingCharacters(in: .whitespacesAndNewlines))
+                } catch {
+                    throw AddItemIntentError.failed(error.localizedDescription)
+                }
             }
             spoken = try await $item.requestValue(IntentDialog("\(reply). What next?"))
         }
@@ -111,19 +138,21 @@ struct CheckOutIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        do {
-            let result = try await SettingsStore().client().checkOut()
-            return .result(dialog: "\(result.dialog)")
-        } catch {
-            throw AddItemIntentError.failed(error.localizedDescription)
+        let dialog = try await intentSpan("CheckOutIntent") {
+            do {
+                return try await SettingsStore.traced.client().checkOut().dialog
+            } catch {
+                throw AddItemIntentError.failed(error.localizedDescription)
+            }
         }
+        return .result(dialog: "\(dialog)")
     }
 }
 
 @MainActor
 private func pickupShortcut() -> PickupShortcut {
     let location = LocationProvider()
-    return PickupShortcut(makeClient: { try SettingsStore().client() }, locate: { try await location.current() })
+    return PickupShortcut(makeClient: { try SettingsStore.traced.client() }, locate: { try await location.current() })
 }
 
 struct OnMyWayIntent: AppIntent {
@@ -143,11 +172,14 @@ struct OnMyWayIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        do {
-            return .result(dialog: "\(try await pickupShortcut().enRoute(link: link))")
-        } catch {
-            throw AddItemIntentError.failed(error.localizedDescription)
+        let dialog = try await intentSpan("OnMyWayIntent") {
+            do {
+                return try await pickupShortcut().enRoute(link: link)
+            } catch {
+                throw AddItemIntentError.failed(error.localizedDescription)
+            }
         }
+        return .result(dialog: "\(dialog)")
     }
 }
 
@@ -167,11 +199,14 @@ struct ArrivedIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        do {
-            return .result(dialog: "\(try await pickupShortcut().arrived(link: link))")
-        } catch {
-            throw AddItemIntentError.failed(error.localizedDescription)
+        let dialog = try await intentSpan("ArrivedIntent") {
+            do {
+                return try await pickupShortcut().arrived(link: link)
+            } catch {
+                throw AddItemIntentError.failed(error.localizedDescription)
+            }
         }
+        return .result(dialog: "\(dialog)")
     }
 }
 

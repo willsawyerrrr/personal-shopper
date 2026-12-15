@@ -67,7 +67,11 @@ cart. See [`README.md`](README.md) and [`docs/`](docs/) for scope and design.
   Supabase Management API (`SUPABASE_ACCESS_TOKEN` from Shared). Traces and
   logs (with trace IDs, same redaction) go to Grafana Cloud over OTLP from
   `src/instrumentation.ts` (`node --import`) when `OTEL_EXPORTER_OTLP_ENDPOINT`
-  is set, and nothing loads when it is not; shutdown flushes them. See [`docs/deployment.md`](docs/deployment.md).
+  is set, and nothing loads when it is not; shutdown flushes them. The iOS
+  app, share extension and intents send theirs through the telemetry relay
+  (`ios/App/Telemetry`, the platform Swift template), tracing API calls with
+  `traceparent` via an injected `HTTPTransport`
+  ([`ios/README.md`](ios/README.md#telemetry)). See [`docs/deployment.md`](docs/deployment.md).
 - Personal Shopper cart: a household holds a cart of items with counts
   (`src/cart-store.ts`, `cart_entries`); adding picks no product and never
   contacts Woolworths. Products are chosen, with `pickCheapest` at current

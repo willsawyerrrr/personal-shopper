@@ -25,8 +25,10 @@ struct SettingsView: View {
     private func signOut() async {
         do {
             try await session.store.signOut()
+            Log.info("Signed out")
             message = "Signed out."
         } catch {
+            Log.error("Sign-out failed", error: error)
             message = error.localizedDescription
         }
         session.refresh()
@@ -37,6 +39,7 @@ struct SettingsView: View {
             let count = try await session.store.client().items().count
             message = "Connected. \(count) item\(count == 1 ? "" : "s") on the server."
         } catch {
+            Log.error("Connection test failed", error: error)
             message = error.localizedDescription
         }
         session.refresh()

@@ -59,7 +59,7 @@ struct AdminClientTests {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubURLProtocol.self]
         client = try AdminClient(
-            serverURL: "https://example.test/", token: "ps_tok", session: URLSession(configuration: configuration))
+            serverURL: "https://example.test/", token: "ps_tok", transport: URLSession(configuration: configuration))
     }
 
     @Test func listsItems() async throws {
@@ -205,7 +205,7 @@ extension AdminClientTests {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubURLProtocol.self]
         let client = try AdminClient(
-            serverURL: "https://example.test", token: "t", session: URLSession(configuration: configuration)
+            serverURL: "https://example.test", token: "t", transport: URLSession(configuration: configuration)
         ) { cleared.withLock { $0 = true } }
         StubURLProtocol.stub(status: 401, body: #"{"error":"unauthorized"}"#)
         await #expect(throws: AdminError.unauthorized) { try await client.items() }
@@ -227,7 +227,7 @@ extension AdminClientTests {
         configuration.protocolClasses = [StubURLProtocol.self]
         let token = try await AdminClient.exchange(
             serverURL: "https://example.test", code: "c0de", verifier: "v3rifier",
-            session: URLSession(configuration: configuration))
+            transport: URLSession(configuration: configuration))
         #expect(token == "ps_new")
         let request = try #require(StubURLProtocol.requests.withLock { $0.first })
         #expect(request.url?.absoluteString == "https://example.test/auth/token")
@@ -243,7 +243,7 @@ extension AdminClientTests {
         await #expect(throws: AdminError.signInFailed("Google sign-in expired. Try again.")) {
             try await AdminClient.exchange(
                 serverURL: "https://example.test", code: "x", verifier: "y",
-                session: URLSession(configuration: configuration))
+                transport: URLSession(configuration: configuration))
         }
     }
 
@@ -428,12 +428,12 @@ struct SettingsStoreTests {
     @Test func unauthorizedClearsToken() async throws {
         let tokens = MemoryTokens()
         try tokens.write("ps_tok")
-        let configured = SettingsStore(tokens: tokens)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubURLProtocol.self]
+        let configured = SettingsStore(tokens: tokens, transport: URLSession(configuration: configuration))
         StubURLProtocol.stub(status: 401)
         await #expect(throws: AdminError.unauthorized) {
-            try await configured.client(session: URLSession(configuration: configuration)).items()
+            try await configured.client().items()
         }
         #expect(!configured.isSignedIn)
     }
@@ -583,7 +583,7 @@ extension AdminClientTests {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubURLProtocol.self]
         let client = try AdminClient(
-            serverURL: "https://example.test", token: "t", session: URLSession(configuration: configuration),
+            serverURL: "https://example.test", token: "t", transport: URLSession(configuration: configuration),
             onUnauthorized: onUnauthorized)
         return EditItemModel(item: item) { client }
     }

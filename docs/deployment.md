@@ -291,6 +291,10 @@ fly secrets set \
   OTEL_EXPORTER_OTLP_HEADERS="Authorization=Basic $(printf '%s' '<instanceId>:<token>' | base64)"
 ```
 
+The iOS app sends its own logs and traces through the telemetry relay
+([`ios/README.md`](../ios/README.md#telemetry)); its API calls carry
+`traceparent`, so their server spans join the app's traces.
+
 View them in Grafana Cloud: Explore, Loki (`{service_namespace="personal-shopper"}`)
 or Tempo (`{resource.service.namespace="personal-shopper"}`); a log line's
 trace ID links to its trace.

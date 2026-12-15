@@ -91,6 +91,7 @@ struct HouseholdView: View {
             try await action()
             error = nil
         } catch {
+            Log.error("Household action failed", error: error)
             self.error = error.localizedDescription
         }
         session.refresh()
