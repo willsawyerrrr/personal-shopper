@@ -72,7 +72,9 @@ cart. See [`README.md`](README.md) and [`docs/`](docs/) for scope and design.
   (`ios/App/Telemetry`, the platform Swift template; the app also reports
   MetricKit crashes and hangs), tracing API calls with
   `traceparent` via an injected `HTTPTransport`
-  ([`ios/README.md`](ios/README.md#telemetry)). See [`docs/deployment.md`](docs/deployment.md).
+  ([`ios/README.md`](ios/README.md#telemetry)). Their Grafana dashboards and
+  alerts live in `grafana/` (Terraform, applied by CI on merge, never
+  locally). See [`docs/deployment.md`](docs/deployment.md).
 - Personal Shopper cart: a household holds a cart of items with counts
   (`src/cart-store.ts`, `cart_entries`); adding picks no product and never
   contacts Woolworths. Products are chosen, with `pickCheapest` at current

@@ -303,5 +303,14 @@ View them in Grafana Cloud: Explore, Loki (`{service_namespace="personal-shopper
 or Tempo (`{resource.service.namespace="personal-shopper"}`); a log line's
 trace ID links to its trace.
 
+`grafana/` holds the dashboards and alerts, built with platform's
+[`grafana-service`](https://github.com/willsawyerrrr/platform/blob/main/docs/terraform.md)
+module (HCP Terraform workspace `personal-shopper-grafana`): `server`, with
+production error-ratio and p95-latency alerts, and the native `ios` and
+`ios-share`. CI's `grafana` job plans on pull requests and applies on merges
+to `main`; plan locally with
+`~/willsawyerrrr.dev/platform/main/scripts/load-env ~/willsawyerrrr.dev/.env -- terraform -chdir=grafana plan`
+and never apply outside CI.
+
 Exporting adds about 20 MB of resident memory (about 105 MB in all under
 load, measured in the production image), well within the 256 MB machine.
