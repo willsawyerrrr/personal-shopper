@@ -89,6 +89,11 @@ xcodegen generate
 The Keychain group
 `dev.willsawyerrrr.personal-shopper` is created by automatic signing.
 
+CI (`build-ios` in [`ci.yml`](../.github/workflows/ci.yml)) runs the same
+`xcodegen generate`, `Scripts/check-share-extension.sh` and a simulator
+`xcodebuild test` of the `PersonalShopper` scheme on every pull request
+touching `ios/**`.
+
 Open the app, tap Sign in with Google, then Settings > Test connection.
 The app talks to `https://personal-shopper.willsawyerrrr.dev`. The token lives
 in the Keychain, shared with the extension and intents through the Keychain

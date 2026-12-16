@@ -108,6 +108,11 @@ cart. See [`README.md`](README.md) and [`docs/`](docs/) for scope and design.
   device and calls `arrived` when a 150 m `CLMonitor` geofence around it is
   entered (Always location for the background; cancellable). See
   [`docs/architecture.md`](docs/architecture.md).
+- iOS CI: the `build-ios` job in `.github/workflows/ci.yml` runs when a push or
+  pull request touches `ios/**` or that workflow; otherwise it is skipped,
+  which `CI Status` accepts. It generates the project, runs
+  `Scripts/check-share-extension.sh`, then builds the app and share extension
+  for the simulator and runs the `PersonalShopperKit` tests.
 - iOS release: merges to `main` touching `ios/**` ship to TestFlight via
   `.github/workflows/deploy-ios.yml` (platform's reusable `ios-testflight.yml`).
   Needs `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` and `DEVELOPMENT_TEAM` from the
