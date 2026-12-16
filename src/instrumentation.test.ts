@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resourceAttributes, shutdownTelemetry } from './instrumentation.ts'
+import { outgoingAttributes, resourceAttributes, shutdownTelemetry } from './instrumentation.ts'
 
 describe('resourceAttributes', () => {
   it('identifies a production machine by its ID and image version', () => {
@@ -32,6 +32,14 @@ describe('resourceAttributes', () => {
       'service.name': 'server',
       'deployment.environment': 'development',
       'deployment.environment.name': 'development',
+    })
+  })
+})
+
+describe('outgoingAttributes', () => {
+  it('names the dependency by its host', () => {
+    expect(outgoingAttributes({ origin: 'https://www.woolworths.com.au:443' })).toEqual({
+      'peer.service': 'www.woolworths.com.au',
     })
   })
 })
