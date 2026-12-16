@@ -24,6 +24,14 @@ export const resourceAttributes = (env: NodeJS.ProcessEnv): Record<string, strin
   }),
 })
 
+/**
+ * Attributes for an outgoing request's client span: `peer.service`, the host,
+ * which names the dependency on Grafana's service map.
+ */
+export const outgoingAttributes = (request: { origin: string }): Record<string, string> => ({
+  'peer.service': new URL(request.origin).hostname,
+})
+
 if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) {
   const [
     { context, logs, propagation, trace },
@@ -72,7 +80,7 @@ if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) {
       new HttpInstrumentation({
         ignoreIncomingRequestHook: (request) => request.url === '/healthz',
       }),
-      new UndiciInstrumentation(),
+      new UndiciInstrumentation({ startSpanHook: outgoingAttributes }),
       new PinoInstrumentation(),
       new FastifyOtelInstrumentation({ registerOnInitialization: true, ignorePaths: '/healthz' }),
     ],
