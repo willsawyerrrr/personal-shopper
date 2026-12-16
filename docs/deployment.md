@@ -291,7 +291,8 @@ fly secrets set \
   OTEL_EXPORTER_OTLP_HEADERS="Authorization=Basic $(printf '%s' '<instanceId>:<token>' | base64)"
 ```
 
-The iOS app sends its own logs and traces through the telemetry relay
+The iOS app sends its own logs, traces and MetricKit crash and hang reports
+through the telemetry relay
 ([`ios/README.md`](../ios/README.md#telemetry)); its API calls carry
 `traceparent`, so their server spans join the app's traces.
 

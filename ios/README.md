@@ -267,7 +267,9 @@ failed or rejected request with its method, path and status (never its query,
 body or headers). `PersonalShopperKit` itself has no OpenTelemetry dependency.
 
 - App: `service.name=ios`, bootstrapped in `PersonalShopperApp.init`; flushes
-  when it enters the background.
+  when it enters the background. It also reports MetricKit crashes, hangs and
+  CPU, disk-write and launch diagnostics as log records, usually at the next
+  launch.
 - Share extension: `service.name=ios-share`; it buffers records in the App Group
   `group.dev.willsawyerrrr.personal-shopper`, which the app uploads at launch
   and on every return to the foreground.
@@ -281,7 +283,8 @@ every failure path; never tokens, links, coordinates or personal data. An empty
 them in Grafana Cloud: Explore, Loki
 (`{service_namespace="personal-shopper", service_name=~"ios.*"}`) or Tempo
 (`{resource.service.name="ios"}`); an API call's trace continues into the
-server's.
+server's. `{service_namespace="personal-shopper"} | event_name="app.crash"`
+shows crashes.
 
 ## TestFlight
 
