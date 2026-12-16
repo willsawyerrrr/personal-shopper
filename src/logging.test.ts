@@ -264,7 +264,7 @@ describe('logging', () => {
   })
 
   describe('request completion', () => {
-    it('logs one line per request with method, path, status, timing, agent and ip', async () => {
+    it('logs one line per request with method, route, status and duration', async () => {
       const app = build()
       const token = await signInClient(app, google)
       output = ''
@@ -273,22 +273,32 @@ describe('logging', () => {
       expect(completed).toHaveLength(1)
       expect(completed[0]).toMatchObject({
         level: 30,
-        method: 'GET',
-        url: '/items',
-        statusCode: 200,
-        userAgent: 'PersonalShopper/1',
-        ip: '9.9.9.9',
+        'http.request.method': 'GET',
+        'http.route': '/items',
+        'http.response.status_code': 200,
       })
-      expect(completed[0]?.responseTime).toEqual(expect.any(Number))
+      expect(completed[0]?.duration_ms).toEqual(expect.any(Number))
+      expect(output).not.toContain('PersonalShopper/1')
+      expect(output).not.toContain('9.9.9.9')
       expect(output).not.toContain('debug=1')
       expect(lines().some((line) => line.msg === 'incoming request')).toBe(false)
+    })
+
+    it('logs client errors at warn and an unmatched route without one', async () => {
+      await build().inject({ method: 'GET', url: '/nowhere?secret=1' })
+      const [completed] = lines().filter((line) => line.msg === 'request completed')
+      expect(completed).toMatchObject({ level: 40, 'http.response.status_code': 404 })
+      expect(completed).not.toHaveProperty('http.route')
+      expect(output).not.toContain('secret=1')
     })
 
     it('logs health checks at debug only', async () => {
       await build().inject({ method: 'GET', url: '/healthz' })
       expect(output).toBe('')
       await build({ logLevel: 'debug' }).inject({ method: 'GET', url: '/healthz' })
-      expect(lines()).toMatchObject([{ level: 20, msg: 'request completed', url: '/healthz' }])
+      expect(lines()).toMatchObject([
+        { level: 20, msg: 'request completed', 'http.route': '/healthz' },
+      ])
     })
 
     it('honours the configured level', async () => {

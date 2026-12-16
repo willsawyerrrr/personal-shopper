@@ -73,17 +73,22 @@ export function buildApp(config: AppConfig, options: AppOptions): FastifyInstanc
   })
 
   app.addHook('onResponse', async (request, reply) => {
-    const path = requestPath(request)
+    const status = reply.statusCode
     // Fly polls the health check constantly; keep it out of the default logs.
-    const level = path === HEALTH_CHECK_PATH ? 'debug' : 'info'
+    const level =
+      requestPath(request) === HEALTH_CHECK_PATH
+        ? 'debug'
+        : status >= 500
+          ? 'error'
+          : status >= 400
+            ? 'warn'
+            : 'info'
     request.log[level](
       {
-        method: request.method,
-        url: path,
-        statusCode: reply.statusCode,
-        responseTime: Math.round(reply.elapsedTime),
-        userAgent: request.headers['user-agent'],
-        ip: request.ip,
+        'http.request.method': request.method,
+        ...(request.routeOptions.url && { 'http.route': request.routeOptions.url }),
+        'http.response.status_code': status,
+        duration_ms: Math.round(reply.elapsedTime),
       },
       'request completed',
     )
