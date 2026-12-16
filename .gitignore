@@ -26,3 +26,6 @@ ios/Config/Local.xcconfig
 
 # Local Claude Code settings
 .claude/
+
+# Terraform
+.terraform/

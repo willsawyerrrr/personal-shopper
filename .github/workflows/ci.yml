@@ -7,7 +7,8 @@ on:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A push to `main` never cancels the run before it, whose Grafana apply may be mid-flight.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -113,10 +114,17 @@ jobs:
             -skipMacroValidation \
             test
 
+  grafana:
+    uses: willsawyerrrr/platform/.github/workflows/terraform-grafana.yml@main
+    with:
+      workspace: personal-shopper-grafana
+    secrets:
+      OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+
   ci-status:
     name: CI Status
     if: ${{ always() }}
-    needs: [check, changes, build-ios]
+    needs: [check, changes, build-ios, grafana]
     runs-on: ubuntu-latest
     steps:
       # `build-ios` is gated on `changes.outputs.ios` (see that job's comment),
@@ -138,3 +146,4 @@ jobs:
           require_success check "${{ needs.check.result }}"
           require_success changes "${{ needs.changes.result }}"
           require_success_or_skipped build-ios "${{ needs.build-ios.result }}"
+          require_success grafana "${{ needs.grafana.result }}"
