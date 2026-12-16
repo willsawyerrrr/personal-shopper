@@ -26,11 +26,19 @@ export const resourceAttributes = (env: NodeJS.ProcessEnv): Record<string, strin
 
 /**
  * Attributes for an outgoing request's client span: `peer.service`, the host,
- * which names the dependency on Grafana's service map.
+ * which names the dependency on Grafana's service map, and `server.address`.
  */
-export const outgoingAttributes = (request: { origin: string }): Record<string, string> => ({
-  'peer.service': new URL(request.origin).hostname,
-})
+export const outgoingAttributes = (request: { origin: string }): Record<string, string> => {
+  const { hostname } = new URL(request.origin)
+  return { 'peer.service': hostname, 'server.address': hostname }
+}
+
+/**
+ * An outgoing request's client span name, `<METHOD> <host>`: never the path or
+ * query string, which would give span metrics a series per URL.
+ */
+export const outgoingSpanName = (request: { method: string; origin: string }): string =>
+  `${request.method} ${new URL(request.origin).hostname}`
 
 if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) {
   const [
@@ -77,10 +85,15 @@ if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) {
   logs.setGlobalLoggerProvider(loggerProvider)
   registerInstrumentations({
     instrumentations: [
+      // Every outgoing call is `fetch`, traced by the undici instrumentation.
       new HttpInstrumentation({
         ignoreIncomingRequestHook: (request) => request.url === '/healthz',
+        disableOutgoingRequestInstrumentation: true,
       }),
-      new UndiciInstrumentation({ startSpanHook: outgoingAttributes }),
+      new UndiciInstrumentation({
+        startSpanHook: outgoingAttributes,
+        requestHook: (span, request) => span.updateName(outgoingSpanName(request)),
+      }),
       new PinoInstrumentation(),
       new FastifyOtelInstrumentation({ registerOnInitialization: true, ignorePaths: '/healthz' }),
     ],
