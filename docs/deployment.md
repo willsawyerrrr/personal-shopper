@@ -275,8 +275,9 @@ With `OTEL_EXPORTER_OTLP_ENDPOINT` set, `src/instrumentation.ts` (loaded with
 over OTLP/HTTP protobuf. Unset, it loads nothing and exports nothing.
 
 - Traces: a span per request (Fastify route names, `/healthz` excluded) and
-  per outgoing `fetch` (Woolworths, Google, iCloud), whose `peer.service` (the
-  host) names the dependency on Grafana's service map.
+  per outgoing `fetch` (Woolworths, Google, iCloud), named `<METHOD> <host>`
+  (never the path or query string), whose `peer.service` and `server.address`
+  (the host) name the dependency on Grafana's service map.
 - Logs: every Pino line, still written to stdout, with the same redaction and
   the active `trace_id` and `span_id`.
 - Resource: `service.namespace=personal-shopper`, `service.name=server`,
