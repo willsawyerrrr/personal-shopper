@@ -69,7 +69,8 @@ cart. See [`README.md`](README.md) and [`docs/`](docs/) for scope and design.
   `src/instrumentation.ts` (`node --import`) when `OTEL_EXPORTER_OTLP_ENDPOINT`
   is set, and nothing loads when it is not; shutdown flushes them. The iOS
   app, share extension and intents send theirs through the telemetry relay
-  (`ios/App/Telemetry`, the platform Swift template), tracing API calls with
+  (`ios/App/Telemetry`, the platform Swift template; the app also reports
+  MetricKit crashes and hangs), tracing API calls with
   `traceparent` via an injected `HTTPTransport`
   ([`ios/README.md`](ios/README.md#telemetry)). See [`docs/deployment.md`](docs/deployment.md).
 - Personal Shopper cart: a household holds a cart of items with counts
