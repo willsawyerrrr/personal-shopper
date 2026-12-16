@@ -235,8 +235,11 @@ Purpose Environment; a Supabase personal access token). See [Configuration](#con
 ## Logs
 
 `fly logs` shows one JSON line per request, `request completed`, with
-`method`, `url` (path only), `statusCode`, `responseTime` (ms), `userAgent`
-and `ip`. `/healthz` checks are logged only at `LOG_LEVEL=debug`.
+`http.request.method`, `http.route` (the route template; absent when no route
+matched), `http.response.status_code` and `duration_ms`, at `info`, `warn` for
+4xx or `error` for 5xx, following the platform request log convention. It never
+holds the query string, client IP or user agent. `/healthz` checks are logged
+only at `LOG_LEVEL=debug`.
 
 Every rejected request or sign-in logs one `warn` line, `auth rejected`:
 

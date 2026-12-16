@@ -117,9 +117,9 @@ describe('POST /cart/items', () => {
       count: 1,
     })
     expect(lines().find((line) => line.msg === 'request completed')).toMatchObject({
-      method: 'POST',
-      url: '/cart/items',
-      statusCode: 200,
+      'http.request.method': 'POST',
+      'http.route': '/cart/items',
+      'http.response.status_code': 200,
     })
     expect(output).not.toContain(bearer.authorization.slice('Bearer '.length))
   })
