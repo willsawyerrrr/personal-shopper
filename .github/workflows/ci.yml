@@ -44,19 +44,97 @@ jobs:
       - run: pnpm run coverage
       - run: pnpm run build
 
+  # Whether this push/PR touches the iOS app, so `build-ios` below can still
+  # report a definitive result (`skipped` counts as passing) on every run rather
+  # than being gated at the workflow level, which would leave `ci-status`
+  # waiting forever on a check that never started.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ios: ${{ steps.filter.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            ios:
+              - 'ios/**'
+              - '.github/workflows/ci.yml'
+
+  build-ios:
+    needs: [changes]
+    if: ${{ needs.changes.outputs.ios == 'true' }}
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v7
+      - uses: willsawyerrrr/platform/.github/actions/xcode-cache@main
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      # The generated project and Info.plists are not committed; project.yml is
+      # the source of truth.
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Check the share extension's activation rule
+        run: Scripts/check-share-extension.sh
+
+      - name: Pick a simulator
+        id: sim
+        run: |
+          # An iPhone on the newest iOS runtime, which meets the deployment target.
+          udid=$(xcrun simctl list devices available --json | jq -r '
+            [.devices | to_entries[]
+              | {version: (.key | capture("[.]iOS-(?<major>[0-9]+)-(?<minor>[0-9]+)")
+                           | [.major, .minor] | map(tonumber)),
+                 udid: (.value[] | select(.name | test("^iPhone")) | .udid)}]
+            | max_by(.version).udid // empty')
+          test -n "$udid" || { echo "no iPhone simulator available"; exit 1; }
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
+      # One `xcodebuild test` builds the app and its share extension and runs
+      # the `PersonalShopperKit` tests, compiling everything once.
+      - name: Build and test
+        run: |
+          xcodebuild \
+            -project PersonalShopper.xcodeproj \
+            -scheme PersonalShopper \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -skipPackagePluginValidation \
+            -skipMacroValidation \
+            test
+
   ci-status:
     name: CI Status
     if: ${{ always() }}
-    needs: [check]
+    needs: [check, changes, build-ios]
     runs-on: ubuntu-latest
     steps:
+      # `build-ios` is gated on `changes.outputs.ios` (see that job's comment),
+      # so `skipped` is a pass for it only; every other job must succeed.
       - name: Verify all required jobs succeeded
         run: |
-          results='${{ join(needs.*.result, ' ') }}'
-          echo "Dependency results: $results"
-          for r in $results; do
-            if [ "$r" != "success" ]; then
-              echo "::error::A required CI job did not succeed (got '$r')."
+          require_success() {
+            if [ "$2" != "success" ]; then
+              echo "::error::$1 did not succeed (got '$2')."
               exit 1
             fi
-          done
+          }
+          require_success_or_skipped() {
+            if [ "$2" != "success" ] && [ "$2" != "skipped" ]; then
+              echo "::error::$1 did not succeed (got '$2')."
+              exit 1
+            fi
+          }
+          require_success check "${{ needs.check.result }}"
+          require_success changes "${{ needs.changes.result }}"
+          require_success_or_skipped build-ios "${{ needs.build-ios.result }}"
