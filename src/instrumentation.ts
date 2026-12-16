@@ -9,11 +9,16 @@ let shutdown = async (): Promise<void> => {}
 /** Flushes and stops the exporters; safe to call when telemetry is off. */
 export const shutdownTelemetry = (): Promise<void> => shutdown()
 
-/** Resource attributes identifying this process. */
+/**
+ * Resource attributes identifying this process. On Fly, `host.id` is the
+ * machine ID, which Grafana Application Observability uses to identify the host.
+ */
 export const resourceAttributes = (env: NodeJS.ProcessEnv): Record<string, string> => ({
   'service.namespace': 'personal-shopper',
   'service.name': 'server',
   'deployment.environment': env.FLY_APP_NAME ? 'production' : 'development',
+  'deployment.environment.name': env.FLY_APP_NAME ? 'production' : 'development',
+  ...(env.FLY_MACHINE_ID && { 'host.id': env.FLY_MACHINE_ID }),
   ...((env.SERVICE_VERSION || env.FLY_IMAGE_REF) && {
     'service.version': (env.SERVICE_VERSION || env.FLY_IMAGE_REF) as string,
   }),

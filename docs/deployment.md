@@ -279,9 +279,10 @@ over OTLP/HTTP protobuf. Unset, it loads nothing and exports nothing.
 - Logs: every Pino line, still written to stdout, with the same redaction and
   the active `trace_id` and `span_id`.
 - Resource: `service.namespace=personal-shopper`, `service.name=server`,
-  `deployment.environment` (`production` on Fly, else `development`) and
-  `service.version` (the commit, passed by the deploy workflow as the
-  `SERVICE_VERSION` build arg).
+  `deployment.environment` and `deployment.environment.name` (`production` on
+  Fly, else `development`), `host.id` (the Fly machine ID, Grafana's host
+  identification) and `service.version` (the commit, passed by the deploy
+  workflow as the `SERVICE_VERSION` build arg).
 - SIGINT (Fly's stop signal) and SIGTERM close the server, then flush
   pending telemetry before exiting.
 
