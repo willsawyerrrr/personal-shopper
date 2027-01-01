@@ -1,6 +1,63 @@
+import { once } from 'node:events'
+import { createServer, type AddressInfo } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { admitUser, ensureHousehold, ensureUser } from './db.ts'
+import { admitUser, connect, ensureHousehold, ensureUser } from './db.ts'
 import { createTestDb } from './testing/db.ts'
+
+describe('connect', () => {
+  const ssl = (url: string) => connect(url).options.ssl
+
+  it.each(['', '?sslmode=disable', '?sslmode=allow', '?sslmode=prefer', '?sslmode=require'])(
+    'requires SSL for a remote host with "%s"',
+    (query) => {
+      expect(ssl(`postgres://user@db.example.com:6543/postgres${query}`)).toBe('require')
+    },
+  )
+
+  it('requires SSL when only some hosts are local', () => {
+    expect(ssl('postgres://user@localhost,db.example.com/postgres')).toBe('require')
+  })
+
+  it('requires SSL when a query parameter names a remote host', () => {
+    expect(ssl('postgres://user@localhost/postgres?host=db.example.com')).toBe('require')
+  })
+
+  it('keeps certificate verification the URL asks for', () => {
+    expect(ssl('postgres://user@db.example.com/postgres?sslmode=verify-full')).toBe('verify-full')
+  })
+
+  it.each([
+    'postgres://user@localhost:54329/postgres',
+    'postgres://user@127.0.0.1/postgres',
+    'postgres://user@[::1]/postgres',
+    'postgres://user@/postgres?host=/var/run/postgresql',
+  ])('connects to %s without SSL', (url) => {
+    expect(ssl(url)).toBe(false)
+  })
+
+  it('refuses a remote server that does not offer SSL', async () => {
+    const received: Buffer[] = []
+    const server = createServer((socket) => {
+      socket.on('data', (data: Buffer) => {
+        received.push(data)
+        socket.write('N')
+      })
+      socket.on('error', () => {})
+    }).listen(0, '0.0.0.0')
+    await once(server, 'listening')
+    const { port } = server.address() as AddressInfo
+    // 0.0.0.0 reaches this machine without being one of its loopback names.
+    const sql = connect(`postgres://user:secret@0.0.0.0:${port}/postgres?sslmode=disable`)
+    try {
+      await expect(sql`select 1`).rejects.toMatchObject({ code: 'SSL_NOT_SUPPORTED' })
+      const sslRequest = Buffer.from([0, 0, 0, 8, 4, 210, 22, 47])
+      expect(Buffer.concat(received)).toEqual(sslRequest)
+    } finally {
+      await sql.end({ timeout: 0 })
+      server.close()
+    }
+  })
+})
 
 describe('migrations', () => {
   let db: Awaited<ReturnType<typeof createTestDb>>

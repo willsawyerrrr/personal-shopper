@@ -169,7 +169,8 @@ is never deleted while someone joins it.
 ## Data
 
 All state is in Supabase Postgres, reached with `DATABASE_URL` from the server
-only (no Supabase client keys, no client access). The schema is
+only (no Supabase client keys, no client access), always over SSL unless the
+database is on the same machine. The schema is
 `supabase/migrations/*.sql`, applied with the Supabase CLI; the server never
 migrates. Every table has row level security enabled and no policies, so the
 `anon` and `authenticated` roles can read and write nothing; the server uses
