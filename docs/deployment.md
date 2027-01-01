@@ -82,7 +82,10 @@ applies new migrations (see Updating) and the server never migrates. Every table
 so only the privileged role in `DATABASE_URL` can read or write; the server is
 its only client and the Supabase client keys are not used. Use the pooler
 connection string for `DATABASE_URL`: the server does not use prepared
-statements, so transaction pooling works.
+statements, so transaction pooling works. The server and scripts connect to any
+host other than this machine over SSL or not at all, whatever `sslmode` the URL
+carries; add `sslmode=verify-full` with `sslrootcert` to also verify the
+server's certificate.
 
 Tests run against a real Postgres at `TEST_DATABASE_URL` (default
 `postgres://postgres@localhost:54329/postgres`), each in its own schema, which

@@ -9,10 +9,28 @@ export type Queryable = Sql | TransactionSql
 /**
  * Connects to Postgres as the privileged role in `url`. The server is the
  * only client of the database. Statements are not prepared, so a pooler in
- * transaction mode (Supabase's) works.
+ * transaction mode (Supabase's) works. Any host but this machine is reached
+ * over SSL or not at all, whatever `sslmode` the URL carries; a stricter mode
+ * there, such as `verify-full`, is kept.
  */
 export function connect(url: string): Sql {
-  return postgres(url, { prepare: false, onnotice: () => {} })
+  const options = { prepare: false, onnotice: () => {} }
+  const sql = postgres(url, options)
+  const { host, ssl } = sql.options
+  // No connection is opened until the first query, so replacing `sql` leaks nothing.
+  return host.every(isLocal) || enforcesSsl(ssl)
+    ? sql
+    : postgres(url, { ...options, ssl: 'require' })
+}
+
+/** Whether `host` is this machine: a loopback name or address, or a Unix socket path. */
+function isLocal(host: string): boolean {
+  return ['localhost', '127.0.0.1', '::1'].includes(host) || host.startsWith('/')
+}
+
+/** Whether the resolved `ssl` option never falls back to an unencrypted connection. */
+function enforcesSsl(ssl: Sql['options']['ssl']): boolean {
+  return !!ssl && !(typeof ssl === 'string' && ['disable', 'allow', 'prefer'].includes(ssl))
 }
 
 /** Serialises sign-ups so concurrent ones cannot exceed the user cap. */
